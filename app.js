@@ -52,6 +52,12 @@ panel('Проверка на iPhone 16', {
 });
 panel('Модель и система', {
   'Устройство': deviceModel,
+  'iOS по данным браузера': () => {
+    const version = n.userAgent.match(/\biPhone OS (\d+(?:[._]\d+)*)\b/i);
+    if (!version) return 'Браузер не сообщил версию iOS';
+    const reported = version[1].replaceAll('_', '.');
+    return reported + (reported === '18.6' ? ' — это значение также сообщает Safari на iOS 26' : ' (User-Agent)');
+  },
   'Форм-фактор': async () => (await hints)?.formFactors?.join(', '),
   'Платформа': () => n.userAgentData?.platform ?? n.platform,
   'Версия платформы по Client Hints': async () => (await hints)?.platformVersion,
