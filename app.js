@@ -37,6 +37,19 @@ async function deviceModel() {
   if (family) return family + ' — точная модель скрыта';
   return 'Браузер не сообщил модель';
 }
+function iphone16Profile(ua, width, height, density) {
+  if (!/\biPhone\b/i.test(ua)) return 'Браузер не сообщает, что это iPhone';
+  const short = Math.min(width, height);
+  const long = Math.max(width, height);
+  if (short === 393 && long === 852 && density === 3) {
+    return 'Возможен iPhone 16. Такой же экран есть у iPhone 15.';
+  }
+  return 'Стандартный профиль iPhone 16 не совпал. Масштаб дисплея может менять результат.';
+}
+panel('Проверка на iPhone 16', {
+  'Базовая модель, стандартный масштаб': () => iphone16Profile(n.userAgent, screen.width, screen.height, devicePixelRatio),
+  'Экран, который видит страница': () => dimensions(screen.width, screen.height) + ' CSS-пикселей при ×' + devicePixelRatio
+});
 panel('Модель и система', {
   'Устройство': deviceModel,
   'Форм-фактор': async () => (await hints)?.formFactors?.join(', '),
