@@ -20,6 +20,31 @@ function panel(name, fields) {
     }).catch(() => { value.textContent = 'Недоступно'; });
   }
 }
+const hints = Promise.resolve().then(() => n.userAgentData?.getHighEntropyValues([
+  'model', 'platformVersion', 'architecture', 'bitness', 'formFactors'
+])).catch(() => undefined);
+
+async function deviceModel() {
+  const model = (await hints)?.model?.trim();
+  if (model) return model + ' (Client Hints)';
+  const ua = n.userAgent;
+  const android = ua.match(/Android[^;)]*;\s*(?:[a-z]{2}[-_][a-z]{2};\s*)?([^;()]+?)(?:\s+Build\/[^;)]*|[;)])/i);
+  const candidate = android?.[1].trim();
+  if (candidate && !/^(K|wv|mobile|tablet|android|[a-z]{2}[-_][a-z]{2})$/i.test(candidate)) {
+    return candidate + ' (предположение по User-Agent)';
+  }
+  const family = ua.match(/iPhone|iPad|iPod|Android/i)?.[0];
+  if (family) return family + ' — точная модель скрыта';
+  return 'Браузер не сообщил модель';
+}
+panel('Модель и система', {
+  'Устройство': deviceModel,
+  'Форм-фактор': async () => (await hints)?.formFactors?.join(', '),
+  'Платформа': () => n.userAgentData?.platform ?? n.platform,
+  'Версия платформы по Client Hints': async () => (await hints)?.platformVersion,
+  'Архитектура процессора': async () => (await hints)?.architecture,
+  'Разрядность': async () => (await hints)?.bitness
+});
 panel('Браузер',{
   'User-Agent':()=>n.userAgent,'Платформа':()=>n.platform,'Языки по приоритету':()=>n.languages.join(', '),
   'Часовой пояс':()=>Intl.DateTimeFormat().resolvedOptions().timeZone,'Cookie включены':()=>n.cookieEnabled,
@@ -57,4 +82,40 @@ document.querySelector('#geo').onclick = event => {
     output.textContent = ['','Доступ закрыт','Координаты недоступны','Истекло время ожидания'][error.code] || 'Ошибка определения координат';
     button.disabled = false;
   },{timeout:15000});
+};
+
+panel('Среда страницы', {
+  'Доступная область экрана': () => dimensions(screen.availWidth, screen.availHeight),
+  'Масштаб видимой области': () => window.visualViewport?.scale,
+  'Наведение указателем': () => media('(hover: hover)'),
+  'Широкий цветовой охват P3': () => media('(color-gamut: p3)'),
+  'Календарь': () => Intl.DateTimeFormat().resolvedOptions().calendar,
+  'Система счисления': () => Intl.NumberFormat().resolvedOptions().numberingSystem,
+  'Смещение от UTC, минут': () => -new Date().getTimezoneOffset(),
+  'Поддержка просмотра PDF': () => n.pdfViewerEnabled,
+  'Протокол загрузки страницы': () => performance.getEntriesByType('navigation')[0]?.nextHopProtocol,
+  'Использовано хранилища сайта, байт': async () => (await n.storage.estimate()).usage
+});
+
+document.querySelector('#ip').onclick = async event => {
+  const button = event.currentTarget;
+  const output = document.querySelector('#address');
+  button.disabled = true;
+  output.textContent = 'Запрашиваем адрес…';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch('https://api64.ipify.org?format=json', {
+      credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', signal: controller.signal
+    });
+    if (!response.ok) throw new Error();
+    const {ip} = await response.json();
+    if (typeof ip !== 'string' || !/^[a-f0-9:.]+$/i.test(ip)) throw new Error();
+    output.textContent = (ip.includes(':') ? 'IPv6 · ' : 'IPv4 · ') + ip;
+  } catch {
+    output.textContent = 'Не удалось получить адрес от ipify. Можно повторить проверку.';
+  } finally {
+    clearTimeout(timer);
+    button.disabled = false;
+  }
 };
